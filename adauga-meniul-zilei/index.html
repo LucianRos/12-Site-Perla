@@ -31,6 +31,8 @@
         <div class="admin-meta">
           <label for="order-phone">Telefon comenzi</label>
           <input type="text" id="order-phone" placeholder="0752540639">
+          <label for="offer-dessert-coffee">Oferta desert+cafea (lei, doar pentru PDF)</label>
+          <input type="number" id="offer-dessert-coffee" value="18" min="0" step="1">
         </div>
 
         <div id="admin-day-tabs" class="admin-day-tabs"></div>
@@ -53,6 +55,15 @@
 
         <div class="admin-actions">
           <button type="button" id="save-menu" class="admin-btn admin-btn-primary">Salveaza meniul</button>
+          <button type="button" id="download-pdf" class="admin-download">
+            <span class="admin-download-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path class="arrow" d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg>
+            </span>
+            <span class="admin-download-text">
+              <strong>Descarca fluturasi PDF</strong>
+              <small>A4 &middot; 4 meniuri pe pagina</small>
+            </span>
+          </button>
           <button type="button" id="copy-facebook" class="admin-btn">Copiaza text Facebook</button>
           <button type="button" id="post-facebook" class="admin-btn">Posteaza pe Facebook</button>
           <button type="button" id="logout" class="admin-btn">Deconectare</button>
@@ -62,6 +73,7 @@
     </div>
   </div>
 
+  <script src="assets/js/vendor/qrcode.js"></script>
   <script src="assets/js/adauga-meniul-zilei.js"></script>
 </body>
 </html>

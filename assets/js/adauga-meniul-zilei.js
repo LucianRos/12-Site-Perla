@@ -1,4 +1,5 @@
 const MENU_URL = 'data/meniul-zilei.json';
+const PUBLIC_MENU_URL = 'https://perla-restaurant.ro/meniul-zilei/';
 const CONFIG_ENV_URL = 'config.env';
 const AUTH_KEY = 'perla_admin_auth';
 const API = {
@@ -507,6 +508,143 @@ function showMessage(text, type) {
   msgEl.className = type === 'error' ? 'admin-error' : 'admin-success';
 }
 
+function escapeHtml(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function formatPdfDate(label) {
+  const m = (label || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  return m ? `${m[1].padStart(2, '0')}.${m[2].padStart(2, '0')}.${m[3]}` : '';
+}
+
+function buildPdfCard(day, offerPrice, qrSvg) {
+  const POST_RE = /\s*[—–-]?\s*\bde post\b\s*$/i;
+  const entries = day.categories.flatMap((cat, ci) =>
+    cat.items.filter(i => (i.name || '').trim()).map(i => ({ cat, ci, item: i }))
+  );
+  const kindOf = ({ cat, ci }) => /salat/i.test(cat.title) ? 'salad' : /desert/i.test(cat.title) ? 'dessert' : ci === 0 ? 'base' : 'main';
+
+  const soups = [];
+  const mains = [];
+  let baseCount = 0;
+  const salad = [];
+  const dessert = [];
+  entries.forEach(e => {
+    const kind = kindOf(e);
+    if (kind === 'salad') salad.push(e.item);
+    else if (kind === 'dessert') dessert.push(e.item);
+    else if (kind === 'base' && baseCount++ < 2) soups.push(e.item);
+    else mains.push(e.item);
+  });
+
+  const price = p => (p != null ? ` - ${p} lei` : '');
+  const line = (item, withNumber, counter) => {
+    const raw = item.name.trim();
+    const isPost = /de post\s*$/i.test(raw);
+    const name = escapeHtml(raw.replace(POST_RE, ''));
+    const label = isPost
+      ? `${withNumber ? `V${counter}: ` : ''}DE POST:`
+      : `V${counter}:`;
+    return `<p class="pl"><b>${label}</b> ${name}${price(item.price)}</p>`;
+  };
+  const renderList = (list, numberPost) => {
+    let n = 0;
+    return list.map(item => {
+      const isPost = /de post\s*$/i.test(item.name.trim());
+      if (!isPost || numberPost) n++;
+      return line(item, numberPost, n);
+    }).join('');
+  };
+  const extra = (title, list, fallbackPrice) => list.map(item => `
+    <p class="ph">${title}${(item.price ?? fallbackPrice) != null ? `: ${item.price ?? fallbackPrice} RON` : ''}</p>
+    <p class="pn">${escapeHtml(item.name.trim())}</p>`).join('');
+
+  return `
+    <section class="card">
+      <img class="logo" src="${new URL('assets/img/cropped-logo-180x180.jpeg', document.baseURI).href}" alt="">
+      <h2>MENIUL ZILEI</h2>
+      <h3>INTRE ORELE 10:00-16:00</h3>
+      <p class="date">${escapeHtml(formatPdfDate(day.label))}</p>
+      <div class="orn"><span></span><i></i><span></span></div>
+      <div class="block">${renderList(soups, true)}</div>
+      ${mains.length ? `<p class="ph u">FELUL 2:</p><div class="block">${renderList(mains, false)}</div>` : ''}
+      ${extra('SALATA ZILEI', salad)}
+      ${extra('DESERTUL ZILEI', dessert)}
+      ${dessert.length && offerPrice !== '' ? `<p class="ph offer">OFERTA DESERT+CAFEA: ${escapeHtml(offerPrice)} LEI</p>` : ''}
+      <div class="qr">
+        <div class="qr-code">${qrSvg}</div>
+        <p>Scaneaza codul QR si vezi<br>meniul pe intreaga saptamana</p>
+      </div>
+    </section>`;
+}
+
+function buildQrSvg(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+}
+
+function downloadPdf() {
+  syncFromDOM();
+  const day = menuData.days[activeDayIndex];
+  const offer = document.getElementById('offer-dessert-coffee').value.trim();
+  const card = buildPdfCard(day, offer, buildQrSvg(PUBLIC_MENU_URL));
+  const html = `<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8">
+<title>Meniul zilei ${escapeHtml(formatPdfDate(day.label))}</title>
+<style>
+  @page { size: A4; margin: 6mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: 'Times New Roman', Times, serif; color: #000; }
+  :root { --gold: #000; --gold-light: #888; --cream: #fff; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { overflow: hidden; }
+  .sheet { --k: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); width: 198mm; height: 283mm; gap: 3mm; overflow: hidden; break-inside: avoid; }
+  .card { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--cream); border: 0.4mm solid var(--gold); outline: 0.3mm solid var(--gold-light); outline-offset: -2mm; padding: 5mm 6mm 4mm; text-align: center; overflow: hidden; }
+  .logo { width: calc(11mm * var(--k)); height: calc(11mm * var(--k)); border-radius: 50%; object-fit: cover; border: 0.3mm solid var(--gold); align-self: center; }
+  .qr { display: flex; align-items: center; justify-content: center; gap: 3mm; margin-top: auto; padding-top: calc(2mm * var(--k)); text-align: left; }
+  .qr-code { width: calc(17mm * var(--k)); height: calc(17mm * var(--k)); flex: none; }
+  .qr-code svg { width: 100%; height: 100%; display: block; }
+  .qr p { margin: 0; max-width: 38mm; font-family: Arial, sans-serif; font-size: calc(7.5pt * var(--k)); line-height: 1.25; }
+  h2 { margin: calc(1.5mm * var(--k)) 0 0; font-size: calc(14pt * var(--k)); letter-spacing: 0.5mm; color: var(--gold); font-family: Georgia, 'Times New Roman', serif; }
+  h3 { margin: calc(1mm * var(--k)) 0 0; font-size: calc(8.5pt * var(--k)); letter-spacing: 0.3mm; font-weight: normal; color: #333; font-family: Arial, sans-serif; }
+  .date { margin: calc(1mm * var(--k)) 0 0; font-size: calc(11pt * var(--k)); font-weight: bold; font-family: Arial, sans-serif; }
+  .orn { display: flex; align-items: center; justify-content: center; gap: 2mm; margin: calc(2.5mm * var(--k)) 0 0; }
+  .orn span { width: 18mm; height: 0.3mm; background: var(--gold-light); }
+  .orn i { width: 1.8mm; height: 1.8mm; background: var(--gold); transform: rotate(45deg); }
+  .block { margin: calc(3mm * var(--k)) 0 calc(1.5mm * var(--k)); }
+  .pl { margin: 0 0 calc(1.8mm * var(--k)); font-size: calc(11pt * var(--k)); line-height: 1.25; }
+  .pl b { font-family: Arial, sans-serif; font-size: calc(9pt * var(--k)); color: var(--gold); }
+  .ph { margin: calc(2.5mm * var(--k)) 0 0; padding: calc(0.8mm * var(--k)) 0; font-family: Arial, sans-serif; font-weight: bold; font-size: calc(9pt * var(--k)); letter-spacing: 0.2mm; color: var(--gold); border-top: 0.2mm solid var(--gold-light); }
+  .ph.u { margin-top: calc(3mm * var(--k)); border: 0; }
+  .pn { margin: 0.5mm 0 0; font-size: calc(11pt * var(--k)); }
+  .offer { margin: calc(2.5mm * var(--k)) 3mm 0; border: 0.3mm solid #000; border-radius: 1mm; font-size: calc(8.5pt * var(--k)); }
+</style></head><body>
+<div class="sheet">${card.repeat(4)}</div>
+<script>
+window.onload = function () {
+  var sheet = document.querySelector('.sheet'), card = document.querySelector('.card'), k = 1;
+  while (k > 0.4 && card.scrollHeight > card.clientHeight + 1) {
+    k -= 0.02;
+    sheet.style.setProperty('--k', k);
+  }
+  window.focus();
+  window.print();
+};
+<\/script>
+</body></html>`;
+
+  const win = window.open('', '_blank');
+  if (!win) {
+    showMessage('Permite ferestrele pop-up pentru a genera PDF-ul.', 'error');
+    return;
+  }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  showMessage('In fereastra de tiparire alege "Salvare ca PDF", format A4.', 'success');
+}
+
 async function copyFacebookMenuText() {
   if (!(await detectPhpBackend())) {
     showMessage('Copierea textului Facebook necesita PHP pe server.', 'error');
@@ -622,6 +760,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.target.value = '';
   });
   document.getElementById('save-menu').addEventListener('click', saveMenu);
+  document.getElementById('download-pdf').addEventListener('click', downloadPdf);
   document.getElementById('copy-facebook').addEventListener('click', copyFacebookMenuText);
   document.getElementById('post-facebook').addEventListener('click', () => postFacebookMenu(false));
   document.getElementById('logout').addEventListener('click', async () => {
