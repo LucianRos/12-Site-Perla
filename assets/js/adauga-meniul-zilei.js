@@ -520,7 +520,7 @@ function formatPdfDate(label) {
 function buildPdfCard(day, offerPrice, qrSvg) {
   const POST_RE = /\s*[—–-]?\s*\bde post\b\s*$/i;
   const entries = day.categories.flatMap((cat, ci) =>
-    cat.items.filter(i => (i.name || '').trim()).map(i => ({ cat, ci, item: i }))
+    /italian|fitness/i.test(cat.title) ? [] : cat.items.filter(i => (i.name || '').trim()).map(i => ({ cat, ci, item: i }))
   );
   const kindOf = ({ cat, ci }) => /salat/i.test(cat.title) ? 'salad' : /desert/i.test(cat.title) ? 'dessert' : ci === 0 ? 'base' : 'main';
 
