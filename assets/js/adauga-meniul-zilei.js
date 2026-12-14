@@ -537,7 +537,10 @@ function buildPdfCard(day, offerPrice, qrSvg) {
     else mains.push(e.item);
   });
 
-  const price = p => (p != null ? ` - ${p} lei` : '');
+  // Pe varianta printata preturile sunt cu 1 leu mai mici decat pe site (oferta ramane neschimbata)
+  const PRINT_DISCOUNT = 1;
+  const printPrice = p => (p != null ? Math.max(0, p - PRINT_DISCOUNT) : null);
+  const price = p => (p != null ? ` - ${printPrice(p)} lei` : '');
   const line = (item, withNumber, counter) => {
     const raw = item.name.trim();
     const isPost = /de post\s*$/i.test(raw);
@@ -556,7 +559,7 @@ function buildPdfCard(day, offerPrice, qrSvg) {
     }).join('');
   };
   const extra = (title, list, fallbackPrice) => list.map(item => `
-    <p class="ph">${title}${(item.price ?? fallbackPrice) != null ? `: ${item.price ?? fallbackPrice} RON` : ''}</p>
+    <p class="ph">${title}${(item.price ?? fallbackPrice) != null ? `: ${printPrice(item.price ?? fallbackPrice)} RON` : ''}</p>
     <p class="pn">${escapeHtml(item.name.trim())}</p>`).join('');
 
   return `
