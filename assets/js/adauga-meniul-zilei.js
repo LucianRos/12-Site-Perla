@@ -622,18 +622,54 @@ function downloadPdf() {
   .ph.u { margin-top: calc(3mm * var(--k)); border: 0; }
   .pn { margin: 0.5mm 0 0; font-size: calc(11pt * var(--k)); }
   .offer { margin: calc(2.5mm * var(--k)) 3mm 0; border: 0.3mm solid #000; border-radius: 1mm; font-size: calc(8.5pt * var(--k)); }
+  .bar { display: none; }
+  .card:focus, .card [contenteditable]:focus { outline: none; }
+  @media screen {
+    html, body { overflow: auto; background: #e8e8e8; }
+    .bar { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 10; padding: 10px 16px; background: #222; color: #fff; font: 14px Arial, sans-serif; }
+    .bar button { padding: 8px 18px; font-size: 14px; font-weight: bold; cursor: pointer; border: 0; border-radius: 4px; background: #c9a24a; color: #000; }
+    .sheet { margin: 12px auto; background: #fff; }
+    .card { cursor: text; }
+    .card:hover { box-shadow: inset 0 0 0 0.6mm #c9a24a55; }
+  }
 </style></head><body>
+<div class="bar"><button type="button" onclick="window.print()">Tipareste / Salveaza PDF</button><span>Fluturasul este editabil: click pe orice text pentru a-l modifica. Modificarile se copiaza pe toate cele 4 exemplare.</span></div>
 <div class="sheet">${card.repeat(4)}</div>
 <script>
-window.onload = function () {
-  var sheet = document.querySelector('.sheet'), card = document.querySelector('.card'), k = 1;
-  while (k > 0.4 && card.scrollHeight > card.clientHeight + 1) {
-    k -= 0.02;
-    sheet.style.setProperty('--k', k);
+(function () {
+  var sheet = document.querySelector('.sheet');
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
+  function overflows() {
+    return cards.some(function (c) { return c.scrollHeight > c.clientHeight + 1; });
   }
-  window.focus();
-  window.print();
-};
+  function fit() {
+    var k = 1;
+    sheet.style.setProperty('--k', k);
+    while (k > 0.4 && overflows()) {
+      k -= 0.02;
+      sheet.style.setProperty('--k', k);
+    }
+  }
+  cards.forEach(function (card) {
+    card.setAttribute('contenteditable', 'true');
+    card.setAttribute('spellcheck', 'false');
+    card.addEventListener('input', function () {
+      cards.forEach(function (other) {
+        if (other !== card) other.innerHTML = card.innerHTML;
+      });
+      fit();
+    });
+    card.addEventListener('paste', function (e) {
+      e.preventDefault();
+      var text = (e.clipboardData || window.clipboardData).getData('text/plain');
+      document.execCommand('insertText', false, text);
+    });
+  });
+  window.onload = function () {
+    fit();
+    window.focus();
+  };
+})();
 <\/script>
 </body></html>`;
 
@@ -645,7 +681,7 @@ window.onload = function () {
   win.document.open();
   win.document.write(html);
   win.document.close();
-  showMessage('In fereastra de tiparire alege "Salvare ca PDF", format A4.', 'success');
+  showMessage('S-a deschis fluturasul editabil. Modifica textul daca e nevoie, apoi apasa "Tipareste / Salveaza PDF".', 'success');
 }
 
 async function copyFacebookMenuText() {
