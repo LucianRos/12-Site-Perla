@@ -26,3 +26,4 @@ jobs:
             **/README.md
             **/config.env
             **/data/facebook-last-post.json
+            **/data/meniul-zilei.json
