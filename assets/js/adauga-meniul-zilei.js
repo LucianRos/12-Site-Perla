@@ -541,25 +541,21 @@ function buildPdfCard(day, offerPrice, qrSvg) {
   const PRINT_DISCOUNT = 1;
   const printPrice = p => (p != null ? Math.max(0, p - PRINT_DISCOUNT) : null);
   const price = p => (p != null ? ` - ${printPrice(p)} lei` : '');
-  const isPostItem = item => /de post\s*$/i.test(item.name.trim());
-  const line = (item, withNumber, counter, itemPrice = item.price) => {
+  const line = (item, withNumber, counter) => {
     const raw = item.name.trim();
-    const isPost = isPostItem(item);
+    const isPost = /de post\s*$/i.test(raw);
     const name = escapeHtml(raw.replace(POST_RE, ''));
     const label = isPost
       ? `${withNumber ? `V${counter}: ` : ''}DE POST:`
       : `V${counter}:`;
-    return `<p class="pl"><b>${label}</b> ${name}${price(itemPrice)}</p>`;
+    return `<p class="pl"><b>${label}</b> ${name}${price(item.price)}</p>`;
   };
-  const renderList = (list, numberPost, postBelowRegular = false) => {
+  const renderList = (list, numberPost) => {
     let n = 0;
-    const regularPrice = list.find(i => !isPostItem(i) && i.price != null)?.price;
     return list.map(item => {
-      const isPost = isPostItem(item);
+      const isPost = /de post\s*$/i.test(item.name.trim());
       if (!isPost || numberPost) n++;
-      // Felul 2 de post este cu 1 leu mai ieftin decat cel obisnuit
-      const itemPrice = postBelowRegular && isPost && regularPrice != null ? regularPrice - 1 : item.price;
-      return line(item, numberPost, n, itemPrice);
+      return line(item, numberPost, n);
     }).join('');
   };
   const extra = (title, list, fallbackPrice) => list.map(item => `
@@ -574,7 +570,7 @@ function buildPdfCard(day, offerPrice, qrSvg) {
       <p class="date">${escapeHtml(formatPdfDate(day.label))}</p>
       <div class="orn"><span></span><i></i><span></span></div>
       <div class="block">${renderList(soups, true)}</div>
-      ${mains.length ? `<p class="ph u">FELUL 2:</p><div class="block">${renderList(mains, false, true)}</div>` : ''}
+      ${mains.length ? `<p class="ph u">FELUL 2:</p><div class="block">${renderList(mains, false)}</div>` : ''}
       ${extra('SALATA ZILEI', salad)}
       ${extra('DESERTUL ZILEI', dessert)}
       ${dessert.length && offerPrice !== '' ? `<p class="ph offer">OFERTA DESERT+CAFEA: ${escapeHtml(offerPrice)} LEI</p>` : ''}
